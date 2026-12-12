@@ -1,0 +1,70 @@
+
+name: Render Lesotho Map Documentary
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Project
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract Project ZIP
+        run: |
+          set -e
+          test -f lesotho-map.zip
+          unzip -o lesotho-map.zip -d .
+
+          test -f lesotho-map/package.json
+          test -f lesotho-map/src/index.ts
+          test -f lesotho-map/src/Root.tsx
+          test -f lesotho-map/src/Video.tsx
+          test -f lesotho-map/public/audio/voice.mp3
+          test -f lesotho-map/public/fonts/HindSiliguri-Bold.ttf
+
+          echo "Project structure verified"
+
+      - name: Install Dependencies
+        working-directory: lesotho-map
+        run: npm install --no-audit --no-fund
+
+      - name: Install Remotion Browser
+        working-directory: lesotho-map
+        run: npx remotion browser ensure
+
+      - name: Create Output Folder
+        working-directory: lesotho-map
+        run: mkdir -p out
+
+      - name: Render Full HD Video
+        working-directory: lesotho-map
+        run: |
+          npx remotion render src/index.ts LesothoMap out/lesotho.mp4 --codec=h264 --crf=18 --concurrency=2
+
+      - name: Verify Final Video
+        working-directory: lesotho-map
+        run: |
+          set -e
+          test -s out/lesotho.mp4
+          ls -lh out/lesotho.mp4
+          echo "LESOTHO VIDEO RENDER SUCCESSFUL"
+
+      - name: Upload Final MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lesotho-Map-Full-HD
+          path: lesotho-map/out/lesotho.mp4
+          if-no-files-found: error
+          retention-days: 7
